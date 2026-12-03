@@ -38,7 +38,7 @@ export function SearchForm({ categories, initialSearch = '', initialCategory = n
           name="search"
           type="search"
           placeholder="Cari nama produk..."
-          value={initialSearch}
+          defaultValue={initialSearch}
           className="pl-10"
           autoComplete="off"
           aria-label="Cari produk"
@@ -47,7 +47,7 @@ export function SearchForm({ categories, initialSearch = '', initialCategory = n
 
       <select
         name="category"
-        value={initialCategory || ''}
+        defaultValue={initialCategory || ''}
         className="w-full px-3 py-2 rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
         aria-label="Filter kategori"
       >

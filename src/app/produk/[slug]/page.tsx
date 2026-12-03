@@ -5,7 +5,7 @@ import { getProductBySlug, getCategories } from '@/lib/actions/products';
 import { ProductGallery } from '@/components/products/ProductGallery';
 import { ProductInfo } from '@/components/products/ProductInfo';
 import { MarketplaceLinks } from '@/components/products/MarketplaceLinks';
-import { RelatedProducts } from '@/components/products/RelatedProducts';
+import { RelatedProductsServer } from '@/components/products/RelatedProductsServer';
 import { AffiliateDisclosure } from '@/components/products/AffiliateDisclosure';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 
@@ -30,7 +30,7 @@ async function ProductDetail({ params }: ProductPageProps) {
         <Breadcrumb
           items={[
             { label: 'Beranda', href: '/' },
-            { label: product.category?.name || 'Produk', href: product.category ? `/kategori/${product.category.slug}` : undefined },
+            { label: product.category?.name || 'Produk', href: product.category ? `/?kategori=${product.category.slug}` : undefined },
             { label: product.name, href: undefined },
           ]}
         />
@@ -45,16 +45,17 @@ async function ProductDetail({ params }: ProductPageProps) {
             <ProductInfo
               product={product}
               categories={categories}
+              productUrl={`${brandConfig.url}/produk/${product.slug}`}
             />
             <MarketplaceLinks links={product.marketplace_links || []} productName={product.name} />
           </div>
         </div>
 
         {product.category && (
-          <RelatedProducts
+          <RelatedProductsServer
             categoryId={product.category_id}
             currentProductId={product.id}
-            categoryName={product.category.name}
+            categorySlug={product.category.slug}
           />
         )}
       </div>

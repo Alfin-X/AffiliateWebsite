@@ -1,20 +1,34 @@
 'use client';
 
+import { useRouter, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Category } from '@/types/database';
 
 interface CategoryFilterProps {
   categories: Category[];
   selectedCategory: string | null;
-  onSelect: (slug: string | null) => void;
 }
 
-export function CategoryFilter({ categories, selectedCategory, onSelect }: CategoryFilterProps) {
+export function CategoryFilter({ categories, selectedCategory }: CategoryFilterProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const handleSelect = (slug: string | null) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (slug) {
+      params.set('kategori', slug);
+    } else {
+      params.delete('kategori');
+    }
+    params.set('halaman', '1');
+    router.push(`/?${params.toString()}`);
+  };
+
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Filter kategori">
       <button
         type="button"
-        onClick={() => onSelect(null)}
+        onClick={() => handleSelect(null)}
         className={cn(
           'px-3 py-1.5 rounded-full text-sm font-medium transition-colors',
           'focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2',
@@ -31,7 +45,7 @@ export function CategoryFilter({ categories, selectedCategory, onSelect }: Categ
         <button
           key={category.id}
           type="button"
-          onClick={() => onSelect(category.slug)}
+          onClick={() => handleSelect(category.slug)}
           className={cn(
             'px-3 py-1.5 rounded-full text-sm font-medium transition-colors',
             'focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2',

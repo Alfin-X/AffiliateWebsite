@@ -1,6 +1,6 @@
 export const brandConfig = {
-  name: 'TemuPilihan',
-  tagline: 'Temukan pilihan yang pas buat kamu.',
+  name: 'CYB Produk',
+  tagline: 'Cek, Yakin, Beli Produk',
   description: 'Katalog rekomendasi produk affiliate dari berbagai kategori. Cek, yakin, beli produknya.',
   primaryColor: '#10b981', // emerald-500
   primaryColorDark: '#059669', // emerald-600

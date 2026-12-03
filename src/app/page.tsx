@@ -61,7 +61,6 @@ async function ProductCatalog({ searchParams }: HomePageProps) {
               <CategoryFilter
                 categories={categories}
                 selectedCategory={categorySlug}
-                onSelect={() => {}}
               />
             </Card>
           </aside>

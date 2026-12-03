@@ -1,4 +1,7 @@
 -- Create storage bucket for product images
+-- Bucket policies must be configured via Supabase Dashboard (Storage → Policies) or Supabase CLI
+-- NOT via SQL Editor (storage.objects is a system table)
+
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
   'product-images',
@@ -12,36 +15,23 @@ ON CONFLICT (id) DO UPDATE SET
   file_size_limit = EXCLUDED.file_size_limit,
   allowed_mime_types = EXCLUDED.allowed_mime_types;
 
--- Enable RLS on storage.objects
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-
--- Policy: Public can read all images (bucket is public)
-CREATE POLICY "Public can read product images" ON storage.objects
-  FOR SELECT USING (bucket_id = 'product-images');
-
--- Policy: Admin can upload images
-CREATE POLICY "Admin can upload product images" ON storage.objects
-  FOR INSERT WITH CHECK (
-    bucket_id = 'product-images'
-    AND EXISTS (
-      SELECT 1 FROM admin_users WHERE admin_users.id = auth.uid()
-    )
-  );
-
--- Policy: Admin can update images
-CREATE POLICY "Admin can update product images" ON storage.objects
-  FOR UPDATE USING (
-    bucket_id = 'product-images'
-    AND EXISTS (
-      SELECT 1 FROM admin_users WHERE admin_users.id = auth.uid()
-    )
-  );
-
--- Policy: Admin can delete images
-CREATE POLICY "Admin can delete product images" ON storage.objects
-  FOR DELETE USING (
-    bucket_id = 'product-images'
-    AND EXISTS (
-      SELECT 1 FROM admin_users WHERE admin_users.id = auth.uid()
-    )
-  );
+-- After running this migration, configure policies in Supabase Dashboard:
+-- 1. Go to Storage → product-images → Policies
+-- 2. Enable RLS on the bucket (toggle)
+-- 3. Add these policies:
+--
+-- Policy 1: "Public read" (SELECT)
+--   Target roles: anon, authenticated
+--   Using expression: bucket_id = 'product-images'
+--
+-- Policy 2: "Admin insert" (INSERT)
+--   Target roles: authenticated
+--   With check expression: bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM admin_users WHERE id = auth.uid())
+--
+-- Policy 3: "Admin update" (UPDATE)
+--   Target roles: authenticated
+--   Using expression: bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM admin_users WHERE id = auth.uid())
+--
+-- Policy 4: "Admin delete" (DELETE)
+--   Target roles: authenticated
+--   Using expression: bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM admin_users WHERE id = auth.uid())

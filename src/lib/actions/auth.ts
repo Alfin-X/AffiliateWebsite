@@ -23,10 +23,16 @@ export async function login(formData: FormData) {
   }
 
   // Verify user is admin
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: 'Sesi tidak valid' };
+  }
+
   const { data: admin } = await supabase
     .from('admin_users')
     .select('id')
-    .eq('id', (await supabase.auth.getUser()).data.user?.id)
+    .eq('id', user.id)
     .single();
 
   if (!admin) {
@@ -34,7 +40,7 @@ export async function login(formData: FormData) {
     return { error: 'Akun ini tidak memiliki akses admin' };
   }
 
-  redirect('/admin');
+  return { success: true };
 }
 
 export async function logout() {

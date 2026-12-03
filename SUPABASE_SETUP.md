@@ -121,6 +121,55 @@ Verifikasi di dashboard: **Storage** → **Buckets** → `product-images`
 - File size limit: 5 MB
 - Allowed MIME types: image/jpeg, image/png, image/webp
 
+### Setup Storage Policies (WAJIB - tidak bisa via SQL Editor)
+
+**Storage policies tidak bisa dibuat via SQL Editor** karena `storage.objects` adalah tabel sistem Supabase. Konfigurasikan via Dashboard:
+
+1. Buka **Storage** → **product-images** → tab **Policies**
+2. Aktifkan **Enable RLS** (toggle di kanan atas)
+3. Klik **New Policy** → **Create from scratch** untuk masing-masing:
+
+**Policy 1: Public Read**
+- Policy name: `Public can read product images`
+- Allowed operation: `SELECT`
+- Target roles: `anon, authenticated`
+- Using expression: `bucket_id = 'product-images'`
+
+**Policy 2: Admin Insert**
+- Policy name: `Admin can upload product images`
+- Allowed operation: `INSERT`
+- Target roles: `authenticated`
+- With check expression:
+  ```sql
+  bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM admin_users WHERE id = auth.uid())
+  ```
+
+**Policy 3: Admin Update**
+- Policy name: `Admin can update product images`
+- Allowed operation: `UPDATE`
+- Target roles: `authenticated`
+- Using expression:
+  ```sql
+  bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM admin_users WHERE id = auth.uid())
+  ```
+
+**Policy 4: Admin Delete**
+- Policy name: `Admin can delete product images`
+- Allowed operation: `DELETE`
+- Target roles: `authenticated`
+- Using expression:
+  ```sql
+  bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM admin_users WHERE id = auth.uid())
+  ```
+
+Alternatif via Supabase CLI:
+```bash
+supabase storage policies create product-images --public-read
+supabase storage policies create product-images --insert "bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM admin_users WHERE id = auth.uid())"
+supabase storage policies create product-images --update "bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM admin_users WHERE id = auth.uid())"
+supabase storage policies create product-images --delete "bucket_id = 'product-images' AND EXISTS (SELECT 1 FROM admin_users WHERE id = auth.uid())"
+```
+
 ## 6. Konfigurasi Authentication
 
 Di dashboard Supabase: **Authentication** → **Settings**
