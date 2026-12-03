@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#e4e4e7"/>
+  <g fill="none" stroke="#a1a1aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="60" y="60" width="280" height="280" rx="12"/>
+    <circle cx="200" cy="160" r="40"/>
+    <path d="M80 320c0-55 45-100 120-100s120 45 120 100"/>
+    <path d="M200 120v40M200 180v40M160 200h80"/>
+  </g>
+  <text x="200" y="360" font-family="system-ui, sans-serif" font-size="14" fill="#71717a" text-anchor="middle" font-weight="500">TemuPilihan</text>
+</svg>

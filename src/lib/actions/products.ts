@@ -1,0 +1,152 @@
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { type Product, type Category, type ProductWithRelations } from '@/types/database';
+
+const PRODUCTS_PER_PAGE = 12;
+
+export async function getCategories(): Promise<Category[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('categories')
+    .select('*')
+    .order('name');
+
+  if (error) {
+    console.error('Error fetching categories:', error);
+    return [];
+  }
+  return data || [];
+}
+
+export async function getCategoryBySlug(slug: string): Promise<Category | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('categories')
+    .select('*')
+    .eq('slug', slug)
+    .single();
+
+  if (error) {
+    console.error('Error fetching category:', error);
+    return null;
+  }
+  return data;
+}
+
+export async function getProducts({
+  page = 1,
+  categorySlug,
+  search,
+}: {
+  page?: number;
+  categorySlug?: string;
+  search?: string;
+} = {}): Promise<{
+  products: ProductWithRelations[];
+  totalCount: number;
+  totalPages: number;
+}> {
+  const supabase = await createClient();
+  const from = (page - 1) * PRODUCTS_PER_PAGE;
+  const to = from + PRODUCTS_PER_PAGE - 1;
+
+  let query = supabase
+    .from('products')
+    .select(
+      `
+      *,
+      category:categories(*),
+      images:product_images(*),
+      marketplace_links:product_marketplace_links(*)
+    `,
+      { count: 'exact' }
+    )
+    .eq('is_published', true)
+    .order('is_featured', { ascending: false })
+    .order('created_at', { ascending: false })
+    .range(from, to);
+
+  if (categorySlug) {
+    const category = await getCategoryBySlug(categorySlug);
+    if (category) {
+      query = query.eq('category_id', category.id);
+    }
+  }
+
+  if (search) {
+    query = query.ilike('name', `%${search}%`);
+  }
+
+  const { data, error, count } = await query;
+
+  if (error) {
+    console.error('Error fetching products:', error);
+    return { products: [], totalCount: 0, totalPages: 0 };
+  }
+
+  const totalCount = count || 0;
+  const totalPages = Math.ceil(totalCount / PRODUCTS_PER_PAGE);
+
+  return {
+    products: (data as ProductWithRelations[]) || [],
+    totalCount,
+    totalPages,
+  };
+}
+
+export async function getProductBySlug(slug: string): Promise<ProductWithRelations | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('products')
+    .select(
+      `
+      *,
+      category:categories(*),
+      images:product_images(*),
+      marketplace_links:product_marketplace_links(*)
+    `
+    )
+    .eq('slug', slug)
+    .eq('is_published', true)
+    .single();
+
+  if (error) {
+    console.error('Error fetching product:', error);
+    return null;
+  }
+
+  return data as ProductWithRelations;
+}
+
+export async function getProductCount(): Promise<{
+  total: number;
+  published: number;
+  draft: number;
+}> {
+  const supabase = await createClient();
+
+  const [{ count: total }, { count: published }] = await Promise.all([
+    supabase.from('products').select('*', { count: 'exact', head: true }),
+    supabase.from('products').select('*', { count: 'exact', head: true }).eq('is_published', true),
+  ]);
+
+  return {
+    total: total || 0,
+    published: published || 0,
+    draft: (total || 0) - (published || 0),
+  };
+}
+
+export async function getCategoryCount(): Promise<number> {
+  const supabase = await createClient();
+  const { count, error } = await supabase
+    .from('categories')
+    .select('*', { count: 'exact', head: true });
+
+  if (error) {
+    console.error('Error fetching category count:', error);
+    return 0;
+  }
+  return count || 0;
+}
