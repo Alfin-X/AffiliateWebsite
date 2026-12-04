@@ -206,4 +206,4 @@ MIT License - bebas digunakan untuk keperluan pribadi maupun komersial.
 
 ---
 
-**Dibangun dengan ❤️ menggunakan Next.js, Supabase, dan Tailwind CSS**
+**Dibangun dengan ❤️ menggunakan Next.js, Supabase, dan Tailwind CSS** 
