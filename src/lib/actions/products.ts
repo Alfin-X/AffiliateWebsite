@@ -14,6 +14,8 @@ export async function getCategories(): Promise<Category[]> {
 
   if (error) {
     console.error('Error fetching categories:', error);
+    console.error('Error fetching categories (keys):', Object.keys(error));
+    console.error('Error fetching categories (string):', String(error));
     return [];
   }
   return data || [];
@@ -29,6 +31,8 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
 
   if (error) {
     console.error('Error fetching category:', error);
+    console.error('Error fetching category (keys):', Object.keys(error));
+    console.error('Error fetching category (string):', String(error));
     return null;
   }
   return data;
@@ -82,6 +86,8 @@ export async function getProducts({
 
   if (error) {
     console.error('Error fetching products:', error);
+    console.error('Error fetching products (keys):', Object.keys(error));
+    console.error('Error fetching products (string):', String(error));
     return { products: [], totalCount: 0, totalPages: 0 };
   }
 
@@ -113,6 +119,8 @@ export async function getProductBySlug(slug: string): Promise<ProductWithRelatio
 
   if (error) {
     console.error('Error fetching product:', error);
+    console.error('Error fetching product (keys):', Object.keys(error));
+    console.error('Error fetching product (string):', String(error));
     return null;
   }
 
@@ -146,6 +154,8 @@ export async function getCategoryCount(): Promise<number> {
 
   if (error) {
     console.error('Error fetching category count:', error);
+    console.error('Error fetching category count (keys):', Object.keys(error));
+    console.error('Error fetching category count (string):', String(error));
     return 0;
   }
   return count || 0;
