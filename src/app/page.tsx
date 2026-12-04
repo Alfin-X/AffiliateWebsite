@@ -148,4 +148,4 @@ export default function HomePage({ searchParams }: HomePageProps) {
       </Suspense>
     </main>
   );
-}
+}export const dynamic = 'force-dynamic'
