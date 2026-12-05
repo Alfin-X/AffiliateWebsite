@@ -23,7 +23,8 @@
 1. Buka **SQL Editor** di dashboard Supabase
 2. Klik "New query"
 3. Copy-paste isi file `supabase/migrations/001_initial_schema.sql` → Run
-4. Ulangi untuk `002_rls_policies.sql`, `003_storage_policies.sql`
+4. Ulangi untuk `002_rls_policies.sql`, `003_storage_policies.sql`, `005_visitor_notifications.sql`
+   (005 = login pengunjung & notifikasi; aman dijalankan ulang)
 5. (Opsional) Jalankan `004_seed_data.sql` untuk data demo development
 
 ### Opsi B: Via Supabase CLI (Direkomendasikan)
@@ -172,20 +173,27 @@ supabase storage policies create product-images --delete "bucket_id = 'product-i
 
 ## 6. Konfigurasi Authentication
 
-Di dashboard Supabase: **Authentication** → **Settings**
+Pengunjung bisa mendaftar/masuk di `/daftar` dan `/masuk` (email + kata sandi).
+Admin juga bisa masuk di `/masuk`; tombol **Panel Admin** muncul di header.
+
+Di dashboard Supabase: **Authentication** → **URL Configuration**
 
 ### Site URL
-- Set `Site URL` = `http://localhost:3000` (development)
-- Production: `https://domain-anda.com`
+- Production: `https://affiliatewebsite-tau.vercel.app` (atau domain Anda)
+- Development lokal: `http://localhost:3000`
 
 ### Redirect URLs
-Tambahkan:
+Tambahkan (tautan di email konfirmasi akan diarahkan ke sini):
+- `https://affiliatewebsite-tau.vercel.app/auth/callback`
+- `https://*-mohammad-alfin-safaats-projects.vercel.app/**` (preview Vercel)
 - `http://localhost:3000/auth/callback` (development)
-- `https://domain-anda.com/auth/callback` (production)
 
-### Email Settings (Opsional)
-- Disable "Confirm email" untuk development agar login langsung
-- Enable untuk production
+### Konfirmasi Email (Authentication → Sign In / Providers → Email)
+- **Confirm email = ON** (default): pengunjung harus klik tautan di email sebelum bisa masuk.
+  Email bawaan Supabase dibatasi ±2 email/jam di paket gratis — untuk banyak pendaftar,
+  pasang SMTP sendiri (Authentication → Emails → SMTP Settings, mis. Resend/Brevo).
+- **Confirm email = OFF**: pendaftar langsung masuk tanpa email konfirmasi (lebih mudah,
+  tetapi alamat email tidak diverifikasi).
 
 ## 7. Environment Variables Lokal
 

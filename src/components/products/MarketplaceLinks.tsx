@@ -1,7 +1,6 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/Button';
 import { ExternalLink, ShoppingBag, Tag } from 'lucide-react';
 import { ProductMarketplaceLink } from '@/types/database';
 

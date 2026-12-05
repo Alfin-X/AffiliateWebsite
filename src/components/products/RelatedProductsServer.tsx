@@ -1,6 +1,5 @@
 import { getProducts } from '@/lib/actions/products';
 import { ProductGrid } from './ProductGrid';
-import { ProductCardSkeleton } from '@/components/ui/Skeleton';
 
 interface RelatedProductsServerProps {
   categoryId: string;

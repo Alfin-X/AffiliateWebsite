@@ -1,18 +1,15 @@
 'use client';
 
-import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
-import { ProductWithRelations } from '@/types/database';
-import { Category } from '@/types/database';
+import type { ProductWithRelations } from '@/types/database';
 import { ShareButtons } from './ShareButtons';
 
 interface ProductInfoProps {
   product: ProductWithRelations;
-  categories: Category[];
   productUrl: string;
 }
 
-export function ProductInfo({ product, categories, productUrl }: ProductInfoProps) {
+export function ProductInfo({ product, productUrl }: ProductInfoProps) {
   return (
     <div className="space-y-6">
       <header>

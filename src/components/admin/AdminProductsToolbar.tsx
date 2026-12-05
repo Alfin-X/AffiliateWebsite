@@ -1,11 +1,10 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Category } from '@/types/database';
-import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -35,13 +34,11 @@ export function AdminProductsToolbar({
   initialFeatured = false,
 }: AdminProductsToolbarProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   const {
     register,
     watch,
     handleSubmit,
-    setValue,
     formState: { isSubmitting },
   } = useForm<ToolbarFormData>({
     resolver: zodResolver(toolbarSchema),

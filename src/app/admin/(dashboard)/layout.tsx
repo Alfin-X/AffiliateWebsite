@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { LayoutDashboard, Package, Tag } from 'lucide-react';
+import { Bell, ExternalLink, LayoutDashboard, Package, Tag } from 'lucide-react';
 import { getSession } from '@/lib/actions/auth';
 import { brandConfig } from '@/config/brand';
 import { AdminUserMenu } from '@/components/admin/AdminUserMenu';
@@ -12,6 +12,7 @@ const navigation = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { name: 'Produk', href: '/admin/produk', icon: Package },
   { name: 'Kategori', href: '/admin/kategori', icon: Tag },
+  { name: 'Notifikasi', href: '/admin/notifikasi', icon: Bell },
 ];
 
 // Layout ini hanya membungkus halaman admin yang dilindungi.
@@ -53,7 +54,14 @@ export default async function AdminLayout({
               </nav>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
+              <Link
+                href="/"
+                className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Lihat Situs</span>
+              </Link>
               <AdminUserMenu email={user.email ?? 'Admin'} />
             </div>
           </div>

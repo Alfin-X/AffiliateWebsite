@@ -2,7 +2,6 @@
 
 import { brandConfig } from '@/config/brand';
 import { Info } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/Card';
 
 export function AffiliateDisclosure() {

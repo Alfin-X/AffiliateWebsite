@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Card } from '@/components/ui/Card';
 import { Label } from '@/components/ui/Label';
-import { Plus, Trash2, GripVertical, ExternalLink, ShoppingBag } from 'lucide-react';
+import { Plus, Trash2, GripVertical, ShoppingBag } from 'lucide-react';
 
 function arrayMove<T>(array: T[], from: number, to: number): T[] {
   const result = [...array];

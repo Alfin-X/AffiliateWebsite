@@ -39,3 +39,15 @@ export function getPrimaryImage(images: { url: string; is_primary: boolean }[]):
   const primary = images.find((img) => img.is_primary);
   return primary?.url || images[0]?.url || '/placeholder-product.svg';
 }
+/** Waktu relatif singkat dalam Bahasa Indonesia, mis. "5 menit lalu". */
+export function formatRelativeTime(date: string | Date, now: Date = new Date()): string {
+  const diffSeconds = Math.round((now.getTime() - new Date(date).getTime()) / 1000);
+  if (diffSeconds < 60) return 'baru saja';
+  const minutes = Math.floor(diffSeconds / 60);
+  if (minutes < 60) return `${minutes} menit lalu`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} jam lalu`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} hari lalu`;
+  return formatDate(date);
+}

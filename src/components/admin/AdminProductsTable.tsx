@@ -1,11 +1,13 @@
 'use client';
 
+import { useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { formatDate } from '@/lib/utils';
-import { cn } from '@/lib/utils';
+import { deleteProduct } from '@/lib/actions/admin';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ProductWithRelations } from '@/types/database';
-import { MoreVertical, Edit, Trash2, Eye, Image as ImageIcon } from 'lucide-react';
+import { Edit, Trash2, Eye, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 
 interface AdminProductsTableProps {
@@ -168,25 +170,22 @@ export function AdminProductsTable({ products }: AdminProductsTableProps) {
 }
 
 function DeleteProductButton({ productId, productName }: { productId: string; productName: string }) {
-  const handleDelete = async () => {
-    if (!confirm(`Yakin ingin menghapus "${productName}"? Tindakan ini tidak bisa dibatalkan.`)) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  const handleDelete = () => {
+    if (!confirm(`Yakin ingin menghapus "${productName}" beserta semua gambarnya? Tindakan ini tidak bisa dibatalkan.`)) {
       return;
     }
 
-    try {
-      const response = await fetch(`/api/admin/produk/${productId}`, {
-        method: 'DELETE',
-      });
-
-      if (response.ok) {
-        window.location.reload();
-      } else {
-        const data = await response.json();
-        alert(data.error || 'Gagal menghapus produk');
+    startTransition(async () => {
+      const result = await deleteProduct(productId);
+      if (!result.success) {
+        alert(result.error);
+        return;
       }
-    } catch {
-      alert('Terjadi kesalahan jaringan');
-    }
+      router.refresh();
+    });
   };
 
   return (
@@ -195,10 +194,11 @@ function DeleteProductButton({ productId, productName }: { productId: string; pr
       size="icon"
       className="text-zinc-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
       onClick={handleDelete}
+      disabled={isPending}
       aria-label={`Hapus: ${productName}`}
       title="Hapus"
     >
-      <Trash2 className="h-5 w-5" />
+      {isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Trash2 className="h-5 w-5" />}
     </Button>
   );
 }

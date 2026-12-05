@@ -27,7 +27,7 @@ export function Breadcrumb({ items, className }: BreadcrumbProps) {
             <Home className="h-4 w-4" aria-hidden="true" />
           </Link>
         </li>
-        {items.map((item, index) => (
+        {items.map((item) => (
           <li key={item.label} className="flex items-center gap-2">
             <ChevronRight className="h-4 w-4 text-zinc-400 flex-shrink-0" aria-hidden="true" />
             {item.href ? (

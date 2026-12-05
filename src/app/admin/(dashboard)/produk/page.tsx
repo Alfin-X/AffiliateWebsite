@@ -4,7 +4,6 @@ import { AdminProductsTable } from '@/components/admin/AdminProductsTable';
 import { AdminProductsToolbar } from '@/components/admin/AdminProductsToolbar';
 import { Pagination } from '@/components/products/Pagination';
 import { Card } from '@/components/ui/Card';
-import { formatDate } from '@/lib/utils';
 
 export const revalidate = 0;
 

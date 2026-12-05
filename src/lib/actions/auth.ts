@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
+import { getCurrentUser } from '@/lib/auth/session';
 
 export async function login(formData: FormData) {
   if (!isSupabaseConfigured()) {
@@ -17,27 +18,21 @@ export async function login(formData: FormData) {
     return { error: 'Email dan password wajib diisi' };
   }
 
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
 
-  if (error) {
+  if (error || !data.user) {
     return { error: 'Email atau password salah' };
   }
 
-  // Verify user is admin
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: 'Sesi tidak valid' };
-  }
-
+  // Pastikan akun ini terdaftar sebagai admin
   const { data: admin } = await supabase
     .from('admin_users')
     .select('id')
-    .eq('id', user.id)
-    .single();
+    .eq('id', data.user.id)
+    .maybeSingle();
 
   if (!admin) {
     await supabase.auth.signOut();
@@ -56,17 +51,5 @@ export async function logout() {
 }
 
 export async function getSession() {
-  if (!isSupabaseConfigured()) return null;
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) return null;
-
-  const { data: admin } = await supabase
-    .from('admin_users')
-    .select('id, email')
-    .eq('id', user.id)
-    .single();
-
-  return admin ? { user, isAdmin: true } : { user, isAdmin: false };
+  return getCurrentUser();
 }

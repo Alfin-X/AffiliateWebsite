@@ -7,12 +7,15 @@ Website katalog produk affiliate dengan tagline **"Cek, Yakin, Beli Produk"**. M
 ### Halaman Publik
 - **Beranda** (`/`) - Pencarian (`?q=`), filter kategori (`?kategori=`), grid produk, pagination (`?halaman=`). Semua filter berbasis URL sehingga bisa dibagikan.
 - **Detail Produk** (`/produk/[slug]`) - Galeri gambar, informasi produk, tautan marketplace, tombol bagikan, produk terkait, dan pengungkapan affiliate.
+- **Masuk / Daftar** (`/masuk`, `/daftar`) - Akun pengunjung (email + kata sandi). Katalog tetap bisa dilihat tanpa login.
+- **Lonceng Notifikasi** - Pengunjung yang login menerima pengumuman admin dan notifikasi otomatis saat produk baru dipublikasikan.
 
 ### Panel Admin (`/admin`)
 - **Login** (`/admin/login`) - Email/password via Supabase Auth, hanya untuk user yang terdaftar di tabel `admin_users`
 - **Dashboard** - Statistik total produk, kategori, produk unggulan, dan draft
 - **Kelola Produk** - Tambah, edit, hapus, filter (kategori/status/unggulan), pencarian, pagination
 - **Kelola Kategori** - Tambah, edit, hapus kategori
+- **Notifikasi** (`/admin/notifikasi`) - Kirim pengumuman ke pengunjung, lihat & hapus riwayat
 - **Upload Gambar** - Validasi maks. 5MB (JPEG/PNG/WebP), urutkan, pilih gambar utama
 - **Editor Tautan Marketplace** - Tampilan sesuai platform, hingga 10 tautan per produk
 
