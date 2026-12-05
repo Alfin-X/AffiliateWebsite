@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { brandConfig } from '@/config/brand';
 import { login } from '@/lib/actions/auth';
+import { safeRedirectPath } from '@/lib/redirect';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
@@ -25,9 +26,7 @@ function AdminLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   // Hanya izinkan redirect ke path internal (cegah open redirect ke domain lain)
-  const rawCallbackUrl = searchParams.get('callbackUrl') || '/admin';
-  const callbackUrl =
-    rawCallbackUrl.startsWith('/') && !rawCallbackUrl.startsWith('//') ? rawCallbackUrl : '/admin';
+  const callbackUrl = safeRedirectPath(searchParams.get('callbackUrl'), '/admin');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);

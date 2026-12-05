@@ -4,13 +4,20 @@ import { getSupabaseConfig } from '@/lib/supabase/env';
 
 // Next.js 16: file `middleware.ts` sudah diganti menjadi `proxy.ts`.
 // Proxy ini memperbarui (refresh) sesi Supabase agar Server Components
-// di area admin selalu mendapatkan sesi login yang valid.
+// (area admin & header situs) selalu mendapatkan sesi login yang valid.
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
   // Jangan bikin seluruh situs error kalau env belum diset
   const supabaseConfig = getSupabaseConfig();
   if (!supabaseConfig) {
+    return supabaseResponse;
+  }
+
+  // Pengunjung yang belum pernah login tidak punya cookie sesi Supabase →
+  // tidak perlu menghubungi Supabase sama sekali (halaman tetap cepat).
+  const hasSessionCookie = request.cookies.getAll().some((c) => c.name.startsWith('sb-'));
+  if (!hasSessionCookie) {
     return supabaseResponse;
   }
 
@@ -40,6 +47,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Hanya area admin yang butuh sesi login; halaman publik tidak perlu
-  matcher: ['/admin/:path*'],
+  // Semua halaman (admin & publik, karena pengunjung kini bisa login),
+  // kecuali file statis, gambar, ikon, dan health check.
+  matcher: [
+    '/((?!_next/static|_next/image|favicon\\.ico|icon|apple-icon|manifest\\.webmanifest|opengraph-image|api/health|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+  ],
 };

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useDismissable } from '@/lib/hooks/useDismissable';
 import { ChevronDown, LogOut, User } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { logout } from '@/lib/actions/auth';
@@ -13,26 +14,8 @@ export function AdminUserMenu({ email }: AdminUserMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Tutup menu saat klik di luar atau tekan Escape
-  useEffect(() => {
-    if (!open) return;
-
-    const handleClick = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-
-    document.addEventListener('mousedown', handleClick);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  useDismissable(open, containerRef, close);
 
   return (
     <div className="relative" ref={containerRef}>

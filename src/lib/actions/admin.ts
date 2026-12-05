@@ -524,3 +524,84 @@ export async function toggleProductPublished(id: string, isPublished: boolean) {
     revalidateCatalog();
   });
 }
+
+// ============================================
+// Pengumuman / notifikasi (dikelola admin)
+// ============================================
+
+const notificationSchema = z.object({
+  title: z.string().trim().min(1, 'Judul wajib diisi').max(120, 'Judul maksimal 120 karakter'),
+  message: z.string().trim().max(500, 'Isi pesan maksimal 500 karakter').optional(),
+  link: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (v) => v === '' || (v.startsWith('/') && !v.startsWith('//')) || /^https?:\/\/[^\s]+$/.test(v),
+      'Link harus diawali "/" (halaman di website ini) atau "https://"'
+    )
+    .optional(),
+});
+
+export interface AdminNotification {
+  id: string;
+  title: string;
+  message: string | null;
+  link: string | null;
+  product_id: string | null;
+  created_at: string;
+}
+
+export async function getAdminNotifications(): Promise<{
+  notifications: AdminNotification[];
+  tableMissing: boolean;
+}> {
+  const { supabase } = await requireAdmin();
+
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('id, title, message, link, product_id, created_at')
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  if (error) {
+    // 42P01 / PGRST205 = tabel belum ada (migrasi 005 belum dijalankan)
+    const missing = error.code === '42P01' || error.code === 'PGRST205';
+    if (!missing) throw new Error(error.message);
+    return { notifications: [], tableMissing: true };
+  }
+
+  return { notifications: data || [], tableMissing: false };
+}
+
+export async function createNotification(input: { title: string; message?: string; link?: string }) {
+  return runAction(async () => {
+    const { supabase, user } = await requireAdmin();
+
+    const parsed = notificationSchema.safeParse(input);
+    if (!parsed.success) throw new Error(firstZodMessage(parsed.error));
+
+    const { error } = await supabase.from('notifications').insert({
+      title: parsed.data.title,
+      message: parsed.data.message || null,
+      link: parsed.data.link || null,
+      created_by: user.id,
+    });
+    if (error) throw new Error(error.message);
+
+    revalidatePath('/admin/notifikasi');
+    revalidatePath('/', 'layout');
+  });
+}
+
+export async function deleteNotification(id: string) {
+  return runAction(async () => {
+    const { supabase } = await requireAdmin();
+
+    const { error } = await supabase.from('notifications').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+
+    revalidatePath('/admin/notifikasi');
+    revalidatePath('/', 'layout');
+  });
+}
