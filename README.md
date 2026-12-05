@@ -15,9 +15,13 @@ Website katalog produk affiliate dengan tagline **"Cek, Yakin, Beli Produk"**. M
 - **Dashboard** - Statistik total produk, kategori, produk unggulan, dan draft
 - **Kelola Produk** - Tambah, edit, hapus, filter (kategori/status/unggulan), pencarian, pagination
 - **Kelola Kategori** - Tambah, edit, hapus kategori
+- **Import Excel** (`/admin/produk/import`) - Tambah/perbarui banyak produk sekaligus dari file `.xlsx`/`.csv`:
+  unduh template (atau semua produk untuk edit massal) → upload → pratinjau (Baru / Perbarui / Error) → simpan.
+  Nama produk yang sama = diperbarui, kategori baru dibuat otomatis, maks. 500 produk per file,
+  dan pengunjung hanya menerima **1 notifikasi ringkasan**. Domain gambar yang diizinkan diatur di `src/config/image-hosts.ts`.
 - **Notifikasi** (`/admin/notifikasi`) - Kirim pengumuman ke pengunjung, lihat & hapus riwayat
 - **Upload Gambar** - Validasi maks. 5MB (JPEG/PNG/WebP), urutkan, pilih gambar utama
-- **Editor Tautan Marketplace** - Tampilan sesuai platform, hingga 10 tautan per produk
+- **Editor Tautan Marketplace** - Shopee, Tokopedia, TikTok Shop, Lazada, Blibli, Bukalapak, Amazon & lainnya; hingga 10 tautan per produk
 
 ### Teknis
 - Metadata SEO, Open Graph & Twitter Card (gambar OG dibuat otomatis lewat `opengraph-image.tsx`)
