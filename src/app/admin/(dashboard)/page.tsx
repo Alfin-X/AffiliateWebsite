@@ -1,6 +1,6 @@
 import { getAdminStats } from '@/lib/actions/admin';
 import { Card } from '@/components/ui/Card';
-import { Package, Tag, TrendingUp, Users } from 'lucide-react';
+import { FileSpreadsheet, Package, Tag, TrendingUp, Users } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
@@ -117,6 +117,15 @@ export default async function AdminDashboard() {
                 <div className="text-left">
                   <p className="font-medium text-zinc-900 dark:text-white">Tambah Produk Baru</p>
                   <p className="text-sm text-zinc-500 dark:text-zinc-400">Buat entri produk affiliate</p>
+                </div>
+              </Button>
+            </Link>
+            <Link href="/admin/produk/import" className="group">
+              <Button variant="outline" className="w-full justify-start h-auto py-4 gap-3 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800">
+                <FileSpreadsheet className="h-6 w-6 text-primary" aria-hidden="true" />
+                <div className="text-left">
+                  <p className="font-medium text-zinc-900 dark:text-white">Import dari Excel</p>
+                  <p className="text-sm text-zinc-500 dark:text-zinc-400">Tambah banyak produk sekaligus</p>
                 </div>
               </Button>
             </Link>

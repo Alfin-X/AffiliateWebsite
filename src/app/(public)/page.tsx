@@ -131,7 +131,8 @@ async function ProductCatalog({ searchParams }: HomePageProps) {
 }
 
 export const metadata: Metadata = {
-  title: brandConfig.name,
+  // `absolute` agar tidak menjadi "CYB Produk | CYB Produk" lewat template di layout
+  title: { absolute: `${brandConfig.name} — ${brandConfig.tagline}` },
   description: brandConfig.description,
   openGraph: {
     title: `${brandConfig.name} — ${brandConfig.tagline}`,

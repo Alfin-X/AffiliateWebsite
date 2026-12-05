@@ -1,4 +1,6 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
+import { FileSpreadsheet, Plus } from 'lucide-react';
 import { getAdminProducts, getAdminCategories } from '@/lib/actions/admin';
 import { AdminProductsTable } from '@/components/admin/AdminProductsTable';
 import { AdminProductsToolbar } from '@/components/admin/AdminProductsToolbar';
@@ -44,6 +46,22 @@ async function AdminProductsContent({ searchParams }: AdminProductsPageProps) {
           <p className="mt-1 text-zinc-500 dark:text-zinc-400">
             {pagination.total} produk • Halaman {pagination.page} dari {pagination.totalPages || 1}
           </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/admin/produk/import"
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-500 focus:ring-offset-2 dark:border-zinc-600 dark:hover:bg-zinc-800"
+          >
+            <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+            Import Excel
+          </Link>
+          <Link
+            href="/admin/produk/tambah"
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Tambah Produk
+          </Link>
         </div>
       </div>
 

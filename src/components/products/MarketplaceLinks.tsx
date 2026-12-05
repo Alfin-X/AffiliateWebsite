@@ -2,32 +2,14 @@
 
 import { cn } from '@/lib/utils';
 import { ExternalLink, ShoppingBag, Tag } from 'lucide-react';
-import { ProductMarketplaceLink } from '@/types/database';
+import type { ProductMarketplaceLink } from '@/types/database';
+import { brandConfig } from '@/config/brand';
+import { getMarketplace } from '@/config/marketplaces';
 
 interface MarketplaceLinksProps {
   links: ProductMarketplaceLink[];
   productName: string;
 }
-
-const platformIcons: Record<string, React.ComponentType<{ className?: string }>> = {
-  shopee: ShoppingBag,
-  tokopedia: ShoppingBag,
-  lazada: ShoppingBag,
-  bukalapak: ShoppingBag,
-  blibli: ShoppingBag,
-  amazon: ShoppingBag,
-  default: ShoppingBag,
-};
-
-const platformColors: Record<string, string> = {
-  shopee: 'bg-orange-600 hover:bg-orange-700 text-white',
-  tokopedia: 'bg-green-600 hover:bg-green-700 text-white',
-  lazada: 'bg-red-600 hover:bg-red-700 text-white',
-  bukalapak: 'bg-blue-600 hover:bg-blue-700 text-white',
-  blibli: 'bg-purple-600 hover:bg-purple-700 text-white',
-  amazon: 'bg-yellow-600 hover:bg-yellow-700 text-white',
-  default: 'bg-zinc-600 hover:bg-zinc-700 text-white',
-};
 
 export function MarketplaceLinks({ links, productName }: MarketplaceLinksProps) {
   const sortedLinks = [...links].sort((a, b) => a.sort_order - b.sort_order);
@@ -60,8 +42,7 @@ export function MarketplaceLinks({ links, productName }: MarketplaceLinksProps) 
 
       <div className="grid gap-3 sm:grid-cols-2" role="list">
         {sortedLinks.map((link) => {
-          const Icon = platformIcons[link.platform.toLowerCase()] || platformIcons.default;
-          const colorClass = platformColors[link.platform.toLowerCase()] || platformColors.default;
+          const marketplace = getMarketplace(link.platform);
 
           return (
             <a
@@ -72,14 +53,14 @@ export function MarketplaceLinks({ links, productName }: MarketplaceLinksProps) 
               className={cn(
                 'flex items-center justify-center gap-3 px-6 py-4 rounded-xl font-medium transition-all duration-200',
                 'focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2',
-                colorClass,
+                marketplace.buttonClass,
                 'hover:shadow-lg hover:-translate-y-0.5',
                 'group'
               )}
               role="listitem"
-              aria-label={`Beli ${productName} di ${link.label} (${link.platform})`}
+              aria-label={`Beli ${productName} di ${marketplace.label} (tautan affiliate)`}
             >
-              <Icon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+              <ShoppingBag className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
               <span className="text-base">{link.label}</span>
               <ExternalLink className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
             </a>
@@ -89,5 +70,3 @@ export function MarketplaceLinks({ links, productName }: MarketplaceLinksProps) 
     </section>
   );
 }
-
-import { brandConfig } from '@/config/brand';

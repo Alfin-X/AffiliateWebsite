@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
+import { MARKETPLACES, getMarketplace } from '@/config/marketplaces';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -16,15 +17,7 @@ function arrayMove<T>(array: T[], from: number, to: number): T[] {
   return result;
 }
 
-const platforms = [
-  { value: 'shopee', label: 'Shopee', color: 'bg-orange-600' },
-  { value: 'tokopedia', label: 'Tokopedia', color: 'bg-green-600' },
-  { value: 'lazada', label: 'Lazada', color: 'bg-red-600' },
-  { value: 'bukalapak', label: 'Bukalapak', color: 'bg-blue-600' },
-  { value: 'blibli', label: 'Blibli', color: 'bg-purple-600' },
-  { value: 'amazon', label: 'Amazon', color: 'bg-yellow-600' },
-  { value: 'other', label: 'Lainnya', color: 'bg-zinc-600' },
-];
+const platforms = MARKETPLACES;
 
 interface MarketplaceLink {
   platform: string;
@@ -48,7 +41,7 @@ function LinkRow({ link, index, onUpdate, onDelete, onMoveUp, onMoveDown, disabl
   onMoveDown: (index: number) => void;
   disabled?: boolean;
 }) {
-  const platformInfo = platforms.find(p => p.value === link.platform) || platforms[platforms.length - 1];
+  const platformInfo = getMarketplace(link.platform);
 
   return (
     <Card className="p-4 flex items-start gap-4 bg-zinc-50 dark:bg-zinc-800/50">
