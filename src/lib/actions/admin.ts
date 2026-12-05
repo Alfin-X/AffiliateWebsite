@@ -225,7 +225,22 @@ export async function getAdminProducts({
   }
 
   if (categorySlug) {
-    query = query.eq('category.slug', categorySlug);
+    // Filter lewat category_id. Filter `.eq('category.slug', ...)` pada tabel
+    // hasil join tanpa `!inner` tidak menyaring baris produk.
+    const { data: category } = await supabase
+      .from('categories')
+      .select('id')
+      .eq('slug', categorySlug)
+      .maybeSingle();
+
+    if (!category) {
+      return {
+        products: [],
+        pagination: { total: 0, totalPages: 0, page, limit: perPage },
+      };
+    }
+
+    query = query.eq('category_id', category.id);
   }
 
   if (status === 'published') {
