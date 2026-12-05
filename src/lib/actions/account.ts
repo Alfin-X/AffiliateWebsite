@@ -61,7 +61,9 @@ export async function signIn(input: {
       .eq('id', data.user.id)
       .maybeSingle();
 
-    revalidatePath('/', 'layout');
+    // Sengaja TIDAK memanggil revalidatePath di sini: halaman /masuk akan
+    // dirender ulang dan langsung redirect (karena sudah login) sehingga
+    // respons gagal. Browser melakukan muat ulang penuh setelah berhasil.
     return { isAdmin: Boolean(admin) };
   });
 }
@@ -106,7 +108,6 @@ export async function signUp(input: {
     }
 
     // Jika "Confirm email" dimatikan di Supabase, sesi langsung aktif.
-    if (data.session) revalidatePath('/', 'layout');
     return { needsConfirmation: !data.session };
   });
 }

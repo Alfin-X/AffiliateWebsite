@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -39,7 +38,6 @@ interface AuthFormProps {
 }
 
 export function AuthForm({ mode, next, notice }: AuthFormProps) {
-  const router = useRouter();
   const isSignUp = mode === 'daftar';
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,26 +55,38 @@ export function AuthForm({ mode, next, notice }: AuthFormProps) {
   const onSubmit = async (values: FormValues) => {
     setError(null);
 
-    if (isSignUp) {
-      const result = await signUp({ email: values.email, password: values.password, next });
-      if (!result.success) {
-        setError(result.error);
-        return;
-      }
-      if (result.data.needsConfirmation) {
-        setConfirmationSentTo(values.email.trim());
-        return;
-      }
-    } else {
-      const result = await signIn({ email: values.email, password: values.password });
-      if (!result.success) {
-        setError(result.error);
-        return;
-      }
-    }
+    try {
+      let destination = next;
 
-    router.replace(next);
-    router.refresh();
+      if (isSignUp) {
+        const result = await signUp({ email: values.email, password: values.password, next });
+        if (!result.success) {
+          setError(result.error);
+          return;
+        }
+        if (result.data.needsConfirmation) {
+          setConfirmationSentTo(values.email.trim());
+          return;
+        }
+      } else {
+        const result = await signIn({ email: values.email, password: values.password });
+        if (!result.success) {
+          setError(result.error);
+          return;
+        }
+        // Admin yang masuk dari beranda langsung dibawa ke Panel Admin
+        if (result.data.isAdmin && next === '/') destination = '/admin';
+      }
+
+      // Muat ulang penuh (disengaja) agar header & sesi login langsung terbaru
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(destination);
+      // Biarkan tombol tetap "Memproses..." sampai halaman berpindah
+      await new Promise(() => {});
+    } catch (err) {
+      console.error('Auth error:', err);
+      setError('Gagal terhubung ke server. Periksa koneksi internet lalu coba lagi.');
+    }
   };
 
   const nextQuery = next !== '/' ? `?next=${encodeURIComponent(next)}` : '';
