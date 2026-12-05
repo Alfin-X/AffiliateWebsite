@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 
 export async function DELETE(
   request: NextRequest,
@@ -15,13 +16,14 @@ export async function DELETE(
       return NextResponse.json({ error: 'Tidak terautentikasi' }, { status: 401 });
     }
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
+    // Cek hak akses admin lewat tabel admin_users (sesuai skema database)
+    const { data: admin } = await supabase
+      .from('admin_users')
+      .select('id')
       .eq('id', user.id)
-      .single();
+      .maybeSingle();
 
-    if (!profile || (profile.role !== 'admin' && profile.role !== 'editor')) {
+    if (!admin) {
       return NextResponse.json({ error: 'Akses ditolak' }, { status: 403 });
     }
 
@@ -34,6 +36,10 @@ export async function DELETE(
       console.error('Delete product error:', deleteError);
       return NextResponse.json({ error: 'Gagal menghapus produk' }, { status: 500 });
     }
+
+    revalidatePath('/');
+    revalidatePath('/admin');
+    revalidatePath('/admin/produk');
 
     return NextResponse.json({ success: true });
   } catch (error) {

@@ -13,7 +13,7 @@ async function createAdmin() {
   const password = process.argv[2]; // Pass password as argument
 
   if (!password) {
-    console.error('Usage: node scripts/create-admin.js "Xy-8R!z@bC#n2pTf"');
+    console.error('Usage: node scripts/create-admin.js "password-yang-kuat"');
     process.exit(1);
   }
 

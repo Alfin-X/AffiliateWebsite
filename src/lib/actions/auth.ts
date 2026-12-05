@@ -2,8 +2,12 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
+import { isSupabaseConfigured } from '@/lib/supabase/env';
 
 export async function login(formData: FormData) {
+  if (!isSupabaseConfigured()) {
+    return { error: 'Database belum dikonfigurasi. Hubungi pemilik website.' };
+  }
   const supabase = await createClient();
 
   const email = formData.get('email') as string;
@@ -44,12 +48,15 @@ export async function login(formData: FormData) {
 }
 
 export async function logout() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  if (isSupabaseConfigured()) {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+  }
   redirect('/admin/login');
 }
 
 export async function getSession() {
+  if (!isSupabaseConfigured()) return null;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 

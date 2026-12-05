@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { isSupabaseConfigured } from '@/lib/supabase/env';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import slugify from 'slugify';
@@ -33,6 +34,7 @@ const adminCheckSchema = z.object({
 });
 
 async function checkAdmin(): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -225,7 +227,22 @@ export async function getAdminProducts({
   }
 
   if (categorySlug) {
-    query = query.eq('category.slug', categorySlug);
+    // Filter lewat category_id. Filter `.eq('category.slug', ...)` pada tabel
+    // hasil join tanpa `!inner` tidak menyaring baris produk.
+    const { data: category } = await supabase
+      .from('categories')
+      .select('id')
+      .eq('slug', categorySlug)
+      .maybeSingle();
+
+    if (!category) {
+      return {
+        products: [],
+        pagination: { total: 0, totalPages: 0, page, limit: perPage },
+      };
+    }
+
+    query = query.eq('category_id', category.id);
   }
 
   if (status === 'published') {

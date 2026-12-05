@@ -49,28 +49,15 @@ export const metadata: Metadata = {
     siteName: brandConfig.name,
     title: `${brandConfig.name} — ${brandConfig.tagline}`,
     description: brandConfig.description,
-    images: [
-      {
-        url: '/og-default.png',
-        width: 1200,
-        height: 630,
-        alt: brandConfig.name,
-      },
-    ],
+    // Gambar OG dibuat otomatis oleh src/app/opengraph-image.tsx
   },
   twitter: {
     card: 'summary_large_image',
     title: `${brandConfig.name} — ${brandConfig.tagline}`,
     description: brandConfig.description,
-    images: ['/og-default.png'],
-    creator: '@temupilihan',
   },
-  icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon-16x16.png',
-    apple: '/apple-touch-icon.png',
-  },
-  manifest: '/site.webmanifest',
+  // Favicon, icon PNG, apple-icon, dan manifest dibuat otomatis lewat file
+  // convention: src/app/favicon.ico, icon.tsx, apple-icon.tsx, manifest.ts
 };
 
 export const viewport: Viewport = {
