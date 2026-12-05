@@ -41,5 +41,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Hanya area admin yang butuh sesi login; halaman publik tidak perlu
-  matcher: ['/admin/:path*', '/api/admin/:path*'],
+  matcher: ['/admin/:path*'],
 };

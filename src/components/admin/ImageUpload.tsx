@@ -1,64 +1,85 @@
 'use client';
 
-import { useState, useCallback } from 'react';
-import { uploadProductImage, deleteProductImage, setPrimaryImage } from '@/lib/actions/upload';
+import { useId, useRef, useState } from 'react';
+import { uploadProductImage, deleteProductImage } from '@/lib/actions/upload';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Alert } from '@/components/ui/Alert';
-import { Plus, Trash2, Image as ImageIcon, Check, Loader2, X } from 'lucide-react';
+import { Trash2, Image as ImageIcon, Check, Loader2 } from 'lucide-react';
+
+export interface EditableImage {
+  id: string;
+  url: string;
+  alt_text: string;
+  sort_order: number;
+  is_primary: boolean;
+}
 
 interface ImageUploadProps {
-  images: Array<{ id: string; url: string; alt_text: string; sort_order: number; is_primary: boolean }>;
-  onImagesChange: (images: Array<{ id: string; url: string; alt_text: string; sort_order: number; is_primary: boolean }>) => void;
+  images: EditableImage[];
+  onImagesChange: (images: EditableImage[]) => void;
   disabled?: boolean;
-  productId?: string;
+  productId: string;
 }
+
+const MAX_IMAGES = 10;
+const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
 
 export function ImageUpload({ images, onImagesChange, disabled, productId }: ImageUploadProps) {
   const [isUploading, setIsUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const inputId = useId();
 
   const handleUpload = async (files: FileList) => {
-    if (!productId) {
-      setUploadError('Produk harus disimpan terlebih dahulu sebelum mengunggah gambar');
-      return;
-    }
     setIsUploading(true);
     setUploadError(null);
 
+    // Salinan lokal agar beberapa file berturut-turut tidak saling menimpa
+    let current = [...images];
+    const errors: string[] = [];
+
     for (const file of Array.from(files)) {
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        setUploadError(`${file.name}: Format tidak didukung. Gunakan JPEG, PNG, atau WebP.`);
+      if (current.length >= MAX_IMAGES) {
+        errors.push(`Maksimal ${MAX_IMAGES} gambar per produk.`);
+        break;
+      }
+      if (!ALLOWED.includes(file.type)) {
+        errors.push(`${file.name}: format tidak didukung. Gunakan JPEG, PNG, atau WebP.`);
         continue;
       }
       if (file.size > 5 * 1024 * 1024) {
-        setUploadError(`${file.name}: Ukuran file melebihi 5MB.`);
+        errors.push(`${file.name}: ukuran file melebihi 5 MB.`);
         continue;
       }
 
       const formData = new FormData();
       formData.append('image', file);
-      const uploadResult = await uploadProductImage(productId, formData);
-      if (uploadResult.error) {
-        setUploadError(uploadResult.error);
-      } else if (uploadResult.success && uploadResult.url) {
-        // The server returns the image with its ID
-        const newImages = [
-          ...images,
-          {
-            id: crypto.randomUUID(),
-            url: uploadResult.url,
-            alt_text: '',
-            sort_order: images.length,
-            is_primary: images.length === 0,
-          },
-        ];
-        onImagesChange(newImages);
+      const result = await uploadProductImage(productId, formData);
+
+      if (!result.success) {
+        errors.push(`${file.name}: ${result.error}`);
+        continue;
       }
+
+      current = [
+        ...current,
+        {
+          id: result.data.id, // ID asli dari database
+          url: result.data.url,
+          alt_text: result.data.alt_text ?? '',
+          sort_order: result.data.sort_order,
+          is_primary: result.data.is_primary,
+        },
+      ];
+      onImagesChange(current);
     }
+
+    if (errors.length > 0) setUploadError(errors.join(' '));
     setIsUploading(false);
+    if (inputRef.current) inputRef.current.value = '';
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -77,61 +98,54 @@ export function ImageUpload({ images, onImagesChange, disabled, productId }: Ima
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-
-    if (e.dataTransfer.files.length > 0) {
-      handleUpload(e.dataTransfer.files);
-    }
+    if (disabled || isUploading) return;
+    if (e.dataTransfer.files.length > 0) handleUpload(e.dataTransfer.files);
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      handleUpload(e.target.files);
-    }
+    if (e.target.files && e.target.files.length > 0) handleUpload(e.target.files);
+  };
+
+  const openFilePicker = () => {
+    if (!disabled && !isUploading) inputRef.current?.click();
   };
 
   const handleDelete = async (imageId: string) => {
-    const imageToDelete = images.find(img => img.id === imageId);
-    if (imageToDelete && !imageToDelete.id.startsWith('temp-') && productId) {
-      const result = await deleteProductImage(imageId, productId, imageToDelete.url);
-      if (result.error) {
-        alert(result.error);
-        return;
-      }
+    if (!confirm('Hapus gambar ini? Tindakan ini tidak dapat dibatalkan.')) return;
+
+    setDeletingId(imageId);
+    const result = await deleteProductImage(imageId, productId);
+    setDeletingId(null);
+
+    if (!result.success) {
+      setUploadError(result.error);
+      return;
     }
 
-    const filtered = images.filter(img => img.id !== imageId);
-    const updated = filtered.map((img, index) => ({
-      ...img,
-      sort_order: index,
-      is_primary: index === 0,
-    }));
-    onImagesChange(updated);
+    const remaining = images.filter((img) => img.id !== imageId);
+    const hasPrimary = remaining.some((img) => img.is_primary);
+    onImagesChange(
+      remaining.map((img, index) => ({
+        ...img,
+        sort_order: index,
+        is_primary: hasPrimary ? img.is_primary : index === 0,
+      }))
+    );
   };
 
   const handleSetPrimary = (imageId: string) => {
-    const updated = images.map(img => ({
-      ...img,
-      is_primary: img.id === imageId,
-    }));
-    onImagesChange(updated);
+    onImagesChange(images.map((img) => ({ ...img, is_primary: img.id === imageId })));
   };
 
   const handleAltTextChange = (imageId: string, altText: string) => {
-    const updated = images.map(img =>
-      img.id === imageId ? { ...img, alt_text: altText } : img
-    );
-    onImagesChange(updated);
+    onImagesChange(images.map((img) => (img.id === imageId ? { ...img, alt_text: altText } : img)));
   };
 
   const handleReorder = (fromIndex: number, toIndex: number) => {
     const updated = [...images];
     const [removed] = updated.splice(fromIndex, 1);
     updated.splice(toIndex, 0, removed);
-    const reordered = updated.map((img, index) => ({
-      ...img,
-      sort_order: index,
-    }));
-    onImagesChange(reordered);
+    onImagesChange(updated.map((img, index) => ({ ...img, sort_order: index })));
   };
 
   return (
@@ -144,7 +158,7 @@ export function ImageUpload({ images, onImagesChange, disabled, productId }: Ima
 
       <div
         className={cn(
-          'border-2 border-dashed rounded-xl p-8 text-center transition-colors',
+          'border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer',
           dragActive
             ? 'border-primary bg-primary/5'
             : 'border-zinc-300 dark:border-zinc-600 hover:border-primary/50',
@@ -153,13 +167,21 @@ export function ImageUpload({ images, onImagesChange, disabled, productId }: Ima
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
+        onClick={openFilePicker}
         role="button"
-        tabIndex={0}
-        onKeyDown={(e) => e.key === 'Enter' && document.getElementById('image-upload-input')?.click()}
+        tabIndex={disabled ? -1 : 0}
+        aria-disabled={disabled || isUploading}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openFilePicker();
+          }
+        }}
         aria-label="Area upload gambar. Seret dan lepas file di sini atau klik untuk memilih."
       >
         <input
-          id="image-upload-input"
+          ref={inputRef}
+          id={inputId}
           type="file"
           multiple
           accept="image/jpeg,image/png,image/webp"
@@ -195,8 +217,12 @@ export function ImageUpload({ images, onImagesChange, disabled, productId }: Ima
       {images.length > 0 && (
         <div className="space-y-4">
           <h3 className="text-sm font-medium text-zinc-900 dark:text-white">
-            Gambar ({images.length}/10)
+            Gambar ({images.length}/{MAX_IMAGES})
           </h3>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Gambar baru langsung tersimpan saat diunggah. Perubahan gambar utama, urutan, dan teks
+            alternatif tersimpan setelah Anda klik <strong>Simpan Perubahan</strong>.
+          </p>
           <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
             {images.map((image, index) => (
               <div
@@ -209,6 +235,7 @@ export function ImageUpload({ images, onImagesChange, disabled, productId }: Ima
                 )}
               >
                 <div className="aspect-square relative overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={image.url}
                     alt={image.alt_text || `Gambar ${index + 1}`}
@@ -255,10 +282,14 @@ export function ImageUpload({ images, onImagesChange, disabled, productId }: Ima
                       size="sm"
                       className="text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 p-2"
                       onClick={() => handleDelete(image.id)}
-                      disabled={disabled}
+                      disabled={disabled || deletingId === image.id}
                       aria-label={`Hapus gambar: ${image.alt_text || `Gambar ${index + 1}`}`}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      {deletingId === image.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
                     </Button>
                   </div>
                 </div>

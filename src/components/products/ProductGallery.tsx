@@ -13,12 +13,11 @@ interface ProductGalleryProps {
 }
 
 export function ProductGallery({ images, productName }: ProductGalleryProps) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
   const sortedImages = [...images].sort((a, b) => a.sort_order - b.sort_order);
   const primaryIndex = sortedImages.findIndex(img => img.is_primary);
-  const initialIndex = primaryIndex >= 0 ? primaryIndex : 0;
+  // Mulai dari gambar utama (sebelumnya selalu gambar pertama)
+  const [selectedIndex, setSelectedIndex] = useState(primaryIndex >= 0 ? primaryIndex : 0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   if (sortedImages.length === 0) {
     return (

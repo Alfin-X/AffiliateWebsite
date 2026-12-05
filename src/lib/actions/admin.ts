@@ -1,61 +1,76 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
-import { isSupabaseConfigured } from '@/lib/supabase/env';
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
-import slugify from 'slugify';
 import { z } from 'zod';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { requireAdmin } from '@/lib/auth/session';
+import { runAction } from '@/lib/actions/result';
+import { getStoragePathFromPublicUrl, PRODUCT_IMAGES_BUCKET } from '@/lib/storage';
+import type { ProductWithRelations } from '@/types/database';
 
-// Validation schemas
+// ============================================
+// Validasi
+// ============================================
+
+const slugRule = z
+  .string()
+  .trim()
+  .min(1, 'Slug wajib diisi')
+  .max(200)
+  .regex(/^[a-z0-9-]+$/, 'Slug hanya boleh huruf kecil, angka, dan tanda hubung');
+
 const productSchema = z.object({
-  name: z.string().min(1, 'Nama produk wajib diisi').max(200),
-  slug: z.string().min(1, 'Slug wajib diisi').max(200),
+  name: z.string().trim().min(1, 'Nama produk wajib diisi').max(200),
+  slug: slugRule,
   category_id: z.string().uuid('Kategori tidak valid'),
-  short_description: z.string().max(1000).optional(),
+  short_description: z.string().max(1000).nullable().optional(),
   is_featured: z.boolean().default(false),
   is_published: z.boolean().default(false),
-  marketplace_links: z.array(
-    z.object({
-      platform: z.string().min(1),
-      label: z.string().min(1),
-      url: z.string().url('URL tidak valid'),
-    })
-  ).default([]),
+  marketplace_links: z
+    .array(
+      z.object({
+        platform: z.string().min(1),
+        label: z.string().trim().min(1, 'Label tautan wajib diisi'),
+        url: z.string().url('URL tautan marketplace tidak valid'),
+      })
+    )
+    .max(10, 'Maksimal 10 tautan marketplace')
+    .default([]),
 });
+
+const imageMetaSchema = z.array(
+  z.object({
+    id: z.string().uuid(),
+    alt_text: z.string().max(125).nullable().optional(),
+    is_primary: z.boolean(),
+  })
+);
 
 const categorySchema = z.object({
-  name: z.string().min(1, 'Nama kategori wajib diisi').max(100),
-  slug: z.string().min(1, 'Slug wajib diisi').max(100),
+  name: z.string().trim().min(1, 'Nama kategori wajib diisi').max(100),
+  slug: slugRule.max(100),
 });
 
-const adminCheckSchema = z.object({
-  isAdmin: z.boolean(),
-});
+export type ProductInput = z.input<typeof productSchema>;
+export type ProductImageMeta = z.input<typeof imageMetaSchema>[number];
 
-async function checkAdmin(): Promise<boolean> {
-  if (!isSupabaseConfigured()) return false;
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) return false;
-
-  const { data } = await supabase
-    .from('admin_users')
-    .select('id')
-    .eq('id', user.id)
-    .single();
-
-  return !!data;
+function firstZodMessage(error: z.ZodError) {
+  return error.issues[0]?.message ?? 'Data tidak valid';
 }
 
-export async function getAdminStats() {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) {
-    throw new Error('Unauthorized');
-  }
+function revalidateCatalog(slug?: string) {
+  revalidatePath('/');
+  revalidatePath('/admin');
+  revalidatePath('/admin/produk');
+  if (slug) revalidatePath(`/produk/${slug}`);
+}
 
-  const supabase = await createClient();
+// ============================================
+// Dashboard
+// ============================================
+
+export async function getAdminStats() {
+  const { supabase } = await requireAdmin();
 
   const [
     { count: totalProducts },
@@ -63,10 +78,10 @@ export async function getAdminStats() {
     { count: featuredProducts },
     { count: categories },
   ] = await Promise.all([
-    supabase.from('products').select('*', { count: 'exact', head: true }),
-    supabase.from('products').select('*', { count: 'exact', head: true }).eq('is_published', true),
-    supabase.from('products').select('*', { count: 'exact', head: true }).eq('is_featured', true),
-    supabase.from('categories').select('*', { count: 'exact', head: true }),
+    supabase.from('products').select('id', { count: 'exact', head: true }),
+    supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_published', true),
+    supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_featured', true),
+    supabase.from('categories').select('id', { count: 'exact', head: true }),
   ]);
 
   return {
@@ -77,114 +92,114 @@ export async function getAdminStats() {
   };
 }
 
-// Categories
-export async function getAdminCategories() {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
+// ============================================
+// Kategori
+// ============================================
 
-  const supabase = await createClient();
+export interface AdminCategory {
+  id: string;
+  name: string;
+  slug: string;
+  product_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function getAdminCategories(): Promise<AdminCategory[]> {
+  const { supabase } = await requireAdmin();
+
   const { data, error } = await supabase
     .from('categories')
-    .select('*')
+    .select('id, name, slug, created_at, updated_at, products(count)')
     .order('name');
 
-  if (error) throw error;
-  return data;
+  if (error) throw new Error(error.message);
+
+  return (data || []).map((row) => {
+    const counts = row.products as unknown as Array<{ count: number }> | null;
+    return {
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      product_count: counts?.[0]?.count ?? 0,
+    };
+  });
 }
 
-export async function createCategory(input: FormData | { name: string; slug: string }) {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
+export async function createCategory(input: { name: string; slug: string }) {
+  return runAction(async () => {
+    const { supabase } = await requireAdmin();
 
-  let name: string, slug: string;
+    const parsed = categorySchema.safeParse(input);
+    if (!parsed.success) throw new Error(firstZodMessage(parsed.error));
 
-  if (input instanceof FormData) {
-    name = input.get('name') as string;
-    slug = (input.get('slug') as string) || slugify(input.get('name') as string, { lower: true, strict: true });
-  } else {
-    name = input.name;
-    slug = input.slug;
-  }
+    const { data, error } = await supabase.from('categories').insert(parsed.data).select().single();
 
-  const validated = categorySchema.parse({ name, slug });
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('categories')
-    .insert(validated)
-    .select()
-    .single();
-
-  if (error) {
-    if (error.code === '23505') {
-      throw new Error('Slug kategori sudah digunakan');
+    if (error) {
+      if (error.code === '23505') throw new Error('Slug kategori sudah digunakan');
+      throw new Error(error.message);
     }
-    throw error;
-  }
 
-  revalidatePath('/admin/kategori');
-  return { success: true, data };
+    revalidatePath('/admin/kategori');
+    revalidatePath('/');
+    return data;
+  });
 }
 
-export async function updateCategory(id: string, input: FormData | { name: string; slug: string }) {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
+export async function updateCategory(id: string, input: { name: string; slug: string }) {
+  return runAction(async () => {
+    const { supabase } = await requireAdmin();
 
-  let name: string, slug: string;
+    const parsed = categorySchema.safeParse(input);
+    if (!parsed.success) throw new Error(firstZodMessage(parsed.error));
 
-  if (input instanceof FormData) {
-    name = input.get('name') as string;
-    slug = (input.get('slug') as string) || slugify(input.get('name') as string, { lower: true, strict: true });
-  } else {
-    name = input.name;
-    slug = input.slug;
-  }
+    const { data, error } = await supabase
+      .from('categories')
+      .update(parsed.data)
+      .eq('id', id)
+      .select()
+      .single();
 
-  const validated = categorySchema.parse({ name, slug });
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('categories')
-    .update(validated)
-    .eq('id', id)
-    .select()
-    .single();
-
-  if (error) {
-    if (error.code === '23505') {
-      throw new Error('Slug kategori sudah digunakan');
+    if (error) {
+      if (error.code === '23505') throw new Error('Slug kategori sudah digunakan');
+      throw new Error(error.message);
     }
-    throw error;
-  }
 
-  revalidatePath('/admin/kategori');
-  return { success: true, data };
+    revalidatePath('/admin/kategori');
+    revalidatePath('/');
+    return data;
+  });
 }
 
 export async function deleteCategory(id: string) {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
+  return runAction(async () => {
+    const { supabase } = await requireAdmin();
 
-  const supabase = await createClient();
+    const { count } = await supabase
+      .from('products')
+      .select('id', { count: 'exact', head: true })
+      .eq('category_id', id);
 
-  // Check if category has products
-  const { count } = await supabase
-    .from('products')
-    .select('*', { count: 'exact', head: true })
-    .eq('category_id', id);
+    if (count && count > 0) {
+      throw new Error(
+        `Kategori tidak bisa dihapus karena masih dipakai ${count} produk. Pindahkan atau hapus produknya dulu.`
+      );
+    }
 
-  if (count && count > 0) {
-    throw new Error('Kategori tidak bisa dihapus karena masih memiliki produk');
-  }
+    const { error } = await supabase.from('categories').delete().eq('id', id);
+    if (error) throw new Error(error.message);
 
-  const { error } = await supabase.from('categories').delete().eq('id', id);
-  if (error) throw error;
-
-  revalidatePath('/admin/kategori');
-  return { success: true };
+    revalidatePath('/admin/kategori');
+    revalidatePath('/');
+  });
 }
 
-// Products
+// ============================================
+// Produk
+// ============================================
+
 export async function getAdminProducts({
   page = 1,
   search,
@@ -200,10 +215,7 @@ export async function getAdminProducts({
   featured?: boolean;
   limit?: number;
 } = {}) {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
-
-  const supabase = await createClient();
+  const { supabase } = await requireAdmin();
   const perPage = limit;
   const from = (page - 1) * perPage;
   const to = from + perPage - 1;
@@ -213,9 +225,9 @@ export async function getAdminProducts({
     .select(
       `
       *,
-      category:categories(name, slug),
-      images:product_images(count),
-      marketplace_links:product_marketplace_links(count)
+      category:categories(*),
+      images:product_images(*),
+      marketplace_links:product_marketplace_links(*)
     `,
       { count: 'exact' }
     )
@@ -227,8 +239,7 @@ export async function getAdminProducts({
   }
 
   if (categorySlug) {
-    // Filter lewat category_id. Filter `.eq('category.slug', ...)` pada tabel
-    // hasil join tanpa `!inner` tidak menyaring baris produk.
+    // Filter lewat category_id (filter kolom tabel join tanpa `!inner` tidak menyaring)
     const { data: category } = await supabase
       .from('categories')
       .select('id')
@@ -236,30 +247,29 @@ export async function getAdminProducts({
       .maybeSingle();
 
     if (!category) {
-      return {
-        products: [],
-        pagination: { total: 0, totalPages: 0, page, limit: perPage },
-      };
+      return { products: [], pagination: { total: 0, totalPages: 0, page, limit: perPage } };
     }
-
     query = query.eq('category_id', category.id);
   }
 
-  if (status === 'published') {
-    query = query.eq('is_published', true);
-  } else if (status === 'draft') {
-    query = query.eq('is_published', false);
-  }
+  if (status === 'published') query = query.eq('is_published', true);
+  else if (status === 'draft') query = query.eq('is_published', false);
 
-  if (featured) {
-    query = query.eq('is_featured', true);
-  }
+  if (featured) query = query.eq('is_featured', true);
 
   const { data, error, count } = await query;
-  if (error) throw error;
+  if (error) throw new Error(error.message);
+
+  // Urutkan gambar: gambar utama dulu, lalu sesuai sort_order
+  const products = ((data || []) as ProductWithRelations[]).map((p) => ({
+    ...p,
+    images: [...(p.images || [])].sort(
+      (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order
+    ),
+  }));
 
   return {
-    products: data,
+    products,
     pagination: {
       total: count || 0,
       totalPages: Math.ceil((count || 0) / perPage),
@@ -270,10 +280,8 @@ export async function getAdminProducts({
 }
 
 export async function getAdminProductById(id: string) {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
+  const { supabase } = await requireAdmin();
 
-  const supabase = await createClient();
   const { data, error } = await supabase
     .from('products')
     .select(
@@ -287,295 +295,232 @@ export async function getAdminProductById(id: string) {
     .eq('id', id)
     .single();
 
-  if (error) throw error;
-  return data;
+  if (error) throw new Error(error.code === 'PGRST116' ? 'Produk tidak ditemukan' : error.message);
+
+  return {
+    ...data,
+    images: [...(data.images || [])].sort(
+      (a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order
+    ),
+    marketplace_links: [...(data.marketplace_links || [])].sort(
+      (a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order
+    ),
+  };
 }
 
-export async function createProduct(input: FormData | {
-  name: string;
-  slug: string;
-  category_id: string;
-  short_description?: string | null;
-  is_featured: boolean;
-  is_published: boolean;
-  marketplace_links?: Array<{ platform: string; label: string; url: string }>;
-}) {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
-
-  let marketplaceLinks: Array<{ platform: string; label: string; url: string }> = [];
-  let name: string, slug: string, category_id: string;
-  let short_description: string | null = null;
-  let is_featured = false, is_published = false;
-
-  if (input instanceof FormData) {
-    const linkCount = parseInt(input.get('link_count') as string) || 0;
-    for (let i = 0; i < linkCount; i++) {
-      const platform = input.get(`link_${i}_platform`) as string;
-      const label = input.get(`link_${i}_label`) as string;
-      const url = input.get(`link_${i}_url`) as string;
-      if (platform && label && url) {
-        marketplaceLinks.push({ platform, label, url });
-      }
-    }
-    name = input.get('name') as string;
-    slug = (input.get('slug') as string) || slugify(input.get('name') as string, { lower: true, strict: true });
-    category_id = input.get('category_id') as string;
-    short_description = (input.get('short_description') as string) || null;
-    is_featured = input.get('is_featured') === 'true';
-    is_published = input.get('is_published') === 'true';
-  } else {
-    name = input.name;
-    slug = input.slug;
-    category_id = input.category_id;
-    short_description = input.short_description || null;
-    is_featured = input.is_featured;
-    is_published = input.is_published;
-    marketplaceLinks = input.marketplace_links || [];
-  }
-
-  const validated = productSchema.parse({
-    name,
-    slug,
-    category_id,
-    short_description,
-    is_featured,
-    is_published,
-    marketplace_links: marketplaceLinks,
+function parseProductInput(input: ProductInput) {
+  const parsed = productSchema.safeParse({
+    ...input,
+    short_description: input.short_description?.trim() || null,
   });
+  if (!parsed.success) throw new Error(firstZodMessage(parsed.error));
 
-  // Validate published products have at least one marketplace link
+  const validated = parsed.data;
   if (validated.is_published && validated.marketplace_links.length === 0) {
-    throw new Error('Produk terbit harus memiliki minimal satu link marketplace');
+    throw new Error('Produk yang diterbitkan harus memiliki minimal satu tautan marketplace');
   }
+  return validated;
+}
 
-  const supabase = await createClient();
+async function replaceMarketplaceLinks(
+  supabase: SupabaseClient,
+  productId: string,
+  links: Array<{ platform: string; label: string; url: string }>
+) {
+  const { error: deleteError } = await supabase
+    .from('product_marketplace_links')
+    .delete()
+    .eq('product_id', productId);
+  if (deleteError) throw new Error(deleteError.message);
 
-  // Insert product
-  const { data: product, error: productError } = await supabase
-    .from('products')
-    .insert({
-      name: validated.name,
-      slug: validated.slug,
-      category_id: validated.category_id,
-      short_description: validated.short_description,
-      is_featured: validated.is_featured,
-      is_published: validated.is_published,
-    })
-    .select()
-    .single();
+  if (links.length === 0) return;
 
-  if (productError) {
-    if (productError.code === '23505') {
-      throw new Error('Slug produk sudah digunakan');
-    }
-    throw productError;
-  }
-
-  // Insert marketplace links
-  if (validated.marketplace_links.length > 0) {
-    const linksWithProductId = validated.marketplace_links.map((link, index) => ({
-      product_id: product.id,
+  const { error } = await supabase.from('product_marketplace_links').insert(
+    links.map((link, index) => ({
+      product_id: productId,
       platform: link.platform,
       label: link.label,
       url: link.url,
       sort_order: index,
-    }));
-
-    const { error: linksError } = await supabase
-      .from('product_marketplace_links')
-      .insert(linksWithProductId);
-
-    if (linksError) throw linksError;
-  }
-
-  revalidatePath('/admin/produk');
-  return { success: true, product };
+    }))
+  );
+  if (error) throw new Error(error.message);
 }
 
-export async function updateProduct(id: string, input: FormData | {
-  name: string;
-  slug: string;
-  category_id: string;
-  short_description?: string | null;
-  is_featured: boolean;
-  is_published: boolean;
-  marketplace_links?: Array<{ platform: string; label: string; url: string }>;
-  images?: Array<{ id: string; url: string; alt_text: string; sort_order: number; is_primary: boolean }>;
-}) {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
+export async function createProduct(input: ProductInput) {
+  return runAction(async () => {
+    const { supabase } = await requireAdmin();
+    const validated = parseProductInput(input);
 
-  let marketplaceLinks: Array<{ platform: string; label: string; url: string }> = [];
-  let name: string, slug: string, category_id: string;
-  let short_description: string | null = null;
-  let is_featured = false, is_published = false;
+    const { data: product, error } = await supabase
+      .from('products')
+      .insert({
+        name: validated.name,
+        slug: validated.slug,
+        category_id: validated.category_id,
+        short_description: validated.short_description,
+        is_featured: validated.is_featured,
+        is_published: validated.is_published,
+      })
+      .select()
+      .single();
 
-  if (input instanceof FormData) {
-    const linkCount = parseInt(input.get('link_count') as string) || 0;
-    for (let i = 0; i < linkCount; i++) {
-      const platform = input.get(`link_${i}_platform`) as string;
-      const label = input.get(`link_${i}_label`) as string;
-      const url = input.get(`link_${i}_url`) as string;
-      if (platform && label && url) {
-        marketplaceLinks.push({ platform, label, url });
-      }
+    if (error) {
+      if (error.code === '23505') throw new Error('Slug produk sudah digunakan, ganti dengan slug lain');
+      throw new Error(error.message);
     }
-    name = input.get('name') as string;
-    slug = input.get('slug') as string;
-    category_id = input.get('category_id') as string;
-    short_description = (input.get('short_description') as string) || null;
-    is_featured = input.get('is_featured') === 'true';
-    is_published = input.get('is_published') === 'true';
-  } else {
-    name = input.name;
-    slug = input.slug;
-    category_id = input.category_id;
-    short_description = input.short_description || null;
-    is_featured = input.is_featured;
-    is_published = input.is_published;
-    marketplaceLinks = input.marketplace_links || [];
-  }
 
-  const validated = productSchema.parse({
-    name,
-    slug,
-    category_id,
-    short_description,
-    is_featured,
-    is_published,
-    marketplace_links: marketplaceLinks,
+    try {
+      await replaceMarketplaceLinks(supabase, product.id, validated.marketplace_links);
+    } catch (err) {
+      // Jangan tinggalkan produk setengah jadi
+      await supabase.from('products').delete().eq('id', product.id);
+      throw err;
+    }
+
+    revalidateCatalog(product.slug);
+    return product;
   });
+}
 
-  if (validated.is_published && validated.marketplace_links.length === 0) {
-    throw new Error('Produk terbit harus memiliki minimal satu link marketplace');
-  }
+export async function updateProduct(
+  id: string,
+  input: ProductInput & { images?: ProductImageMeta[] }
+) {
+  return runAction(async () => {
+    const { supabase } = await requireAdmin();
+    const validated = parseProductInput(input);
 
-  const supabase = await createClient();
+    const { data: product, error } = await supabase
+      .from('products')
+      .update({
+        name: validated.name,
+        slug: validated.slug,
+        category_id: validated.category_id,
+        short_description: validated.short_description,
+        is_featured: validated.is_featured,
+        is_published: validated.is_published,
+      })
+      .eq('id', id)
+      .select()
+      .single();
 
-  // Update product
-  const { data: product, error: productError } = await supabase
-    .from('products')
-    .update({
-      name: validated.name,
-      slug: validated.slug,
-      category_id: validated.category_id,
-      short_description: validated.short_description,
-      is_featured: validated.is_featured,
-      is_published: validated.is_published,
-    })
-    .eq('id', id)
-    .select()
-    .single();
-
-  if (productError) {
-    if (productError.code === '23505') {
-      throw new Error('Slug produk sudah digunakan');
+    if (error) {
+      if (error.code === '23505') throw new Error('Slug produk sudah digunakan, ganti dengan slug lain');
+      throw new Error(error.message);
     }
-    throw productError;
+
+    await replaceMarketplaceLinks(supabase, id, validated.marketplace_links);
+
+    // Simpan urutan, gambar utama, dan teks alternatif gambar
+    if (input.images) {
+      const images = imageMetaSchema.safeParse(input.images);
+      if (!images.success) throw new Error('Data gambar tidak valid');
+
+      const list = images.data;
+      const primaryIndex = Math.max(0, list.findIndex((img) => img.is_primary));
+
+      const results = await Promise.all(
+        list.map((img, index) =>
+          supabase
+            .from('product_images')
+            .update({
+              sort_order: index,
+              is_primary: index === primaryIndex,
+              alt_text: img.alt_text?.trim() || null,
+            })
+            .eq('id', img.id)
+            .eq('product_id', id)
+        )
+      );
+      const failed = results.find((r) => r.error);
+      if (failed?.error) throw new Error('Gagal menyimpan pengaturan gambar');
+    }
+
+    revalidateCatalog(product.slug);
+    revalidatePath(`/admin/produk/${id}/edit`);
+    return product;
+  });
+}
+
+/** Hapus semua file gambar milik produk dari Supabase Storage. */
+async function removeProductImageFiles(
+  supabase: SupabaseClient,
+  productId: string,
+  imageUrls: string[]
+) {
+  const paths = new Set<string>();
+
+  // 1. File yang tercatat di database
+  for (const url of imageUrls) {
+    const path = getStoragePathFromPublicUrl(url);
+    if (path) paths.add(path);
   }
 
-  // Delete existing links and insert new ones
-  await supabase.from('product_marketplace_links').delete().eq('product_id', id);
-
-  if (validated.marketplace_links.length > 0) {
-    const linksWithProductId = validated.marketplace_links.map((link, index) => ({
-      product_id: id,
-      platform: link.platform,
-      label: link.label,
-      url: link.url,
-      sort_order: index,
-    }));
-
-    const { error: linksError } = await supabase
-      .from('product_marketplace_links')
-      .insert(linksWithProductId);
-
-    if (linksError) throw linksError;
+  // 2. Semua file di folder produk (termasuk file "yatim" yang gagal tercatat)
+  const { data: files } = await supabase.storage.from(PRODUCT_IMAGES_BUCKET).list(productId, { limit: 1000 });
+  for (const file of files || []) {
+    if (file.name) paths.add(`${productId}/${file.name}`);
   }
 
-  revalidatePath('/admin/produk');
-  revalidatePath(`/admin/produk/${id}/edit`);
-  return { success: true, product };
+  if (paths.size === 0) return;
+
+  const { error } = await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove([...paths]);
+  if (error) {
+    // Produk sudah terhapus; cukup catat di log agar bisa dibersihkan manual
+    console.error('Gagal menghapus file gambar dari Storage:', error.message);
+  }
 }
 
 export async function deleteProduct(id: string) {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
+  return runAction(async () => {
+    const { supabase } = await requireAdmin();
 
-  const supabase = await createClient();
+    const { data: product } = await supabase
+      .from('products')
+      .select('slug, images:product_images(url)')
+      .eq('id', id)
+      .maybeSingle();
 
-  // Get images to delete from storage
-  const { data: images } = await supabase
-    .from('product_images')
-    .select('url')
-    .eq('product_id', id);
+    const { error } = await supabase.from('products').delete().eq('id', id);
+    if (error) throw new Error(error.message);
 
-  // Delete product (cascades to images and links)
-  const { error } = await supabase.from('products').delete().eq('id', id);
-  if (error) throw error;
+    const urls = ((product?.images as Array<{ url: string }> | undefined) || []).map((img) => img.url);
+    await removeProductImageFiles(supabase, id, urls);
 
-  // Delete images from storage
-  if (images && images.length > 0) {
-    const paths = images
-      .map(img => {
-        try {
-          const url = new URL(img.url);
-          return url.pathname.split('/').pop();
-        } catch {
-          return null;
-        }
-      })
-      .filter((p): p is string => p !== null);
-
-    if (paths.length > 0) {
-      await supabase.storage.from('product-images').remove(paths);
-    }
-  }
-
-  revalidatePath('/admin/produk');
-  return { success: true };
+    revalidateCatalog(product?.slug);
+  });
 }
 
 export async function toggleProductFeatured(id: string, isFeatured: boolean) {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
+  return runAction(async () => {
+    const { supabase } = await requireAdmin();
 
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from('products')
-    .update({ is_featured: isFeatured })
-    .eq('id', id);
+    const { error } = await supabase.from('products').update({ is_featured: isFeatured }).eq('id', id);
+    if (error) throw new Error(error.message);
 
-  if (error) throw error;
-  revalidatePath('/admin/produk');
-  return { success: true };
+    revalidateCatalog();
+  });
 }
 
 export async function toggleProductPublished(id: string, isPublished: boolean) {
-  const isAdmin = await checkAdmin();
-  if (!isAdmin) throw new Error('Unauthorized');
+  return runAction(async () => {
+    const { supabase } = await requireAdmin();
 
-  const supabase = await createClient();
+    if (isPublished) {
+      const { count } = await supabase
+        .from('product_marketplace_links')
+        .select('id', { count: 'exact', head: true })
+        .eq('product_id', id);
 
-  // Check if product has marketplace links if publishing
-  if (isPublished) {
-    const { count } = await supabase
-      .from('product_marketplace_links')
-      .select('*', { count: 'exact', head: true })
-      .eq('product_id', id);
-
-    if (!count || count === 0) {
-      throw new Error('Produk harus memiliki minimal satu link marketplace untuk diterbitkan');
+      if (!count) {
+        throw new Error('Produk harus memiliki minimal satu tautan marketplace untuk diterbitkan');
+      }
     }
-  }
 
-  const { error } = await supabase
-    .from('products')
-    .update({ is_published: isPublished })
-    .eq('id', id);
+    const { error } = await supabase.from('products').update({ is_published: isPublished }).eq('id', id);
+    if (error) throw new Error(error.message);
 
-  if (error) throw error;
-  revalidatePath('/admin/produk');
-  return { success: true };
+    revalidateCatalog();
+  });
 }

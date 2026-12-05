@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { brandConfig } from '@/config/brand';
-import { getProductBySlug, getCategories } from '@/lib/actions/products';
+import { getProductBySlug } from '@/lib/actions/products';
 import { ProductGallery } from '@/components/products/ProductGallery';
 import { ProductInfo } from '@/components/products/ProductInfo';
 import { MarketplaceLinks } from '@/components/products/MarketplaceLinks';
@@ -15,10 +15,7 @@ interface ProductPageProps {
 
 async function ProductDetail({ params }: ProductPageProps) {
   const { slug } = await params;
-  const [product, categories] = await Promise.all([
-    getProductBySlug(slug),
-    getCategories(),
-  ]);
+  const product = await getProductBySlug(slug);
 
   if (!product || !product.is_published) {
     notFound();
@@ -44,7 +41,6 @@ async function ProductDetail({ params }: ProductPageProps) {
           <div className="space-y-6">
             <ProductInfo
               product={product}
-              categories={categories}
               productUrl={`${brandConfig.url}/produk/${product.slug}`}
             />
             <MarketplaceLinks links={product.marketplace_links || []} productName={product.name} />
