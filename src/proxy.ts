@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { getSupabaseConfig } from '@/lib/supabase/env';
 
 // Next.js 16: file `middleware.ts` sudah diganti menjadi `proxy.ts`.
 // Proxy ini memperbarui (refresh) sesi Supabase agar Server Components
@@ -7,15 +8,13 @@ import { NextResponse, type NextRequest } from 'next/server';
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
   // Jangan bikin seluruh situs error kalau env belum diset
-  if (!supabaseUrl || !supabaseAnonKey) {
+  const supabaseConfig = getSupabaseConfig();
+  if (!supabaseConfig) {
     return supabaseResponse;
   }
 
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+  const supabase = createServerClient(supabaseConfig.url, supabaseConfig.anonKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();

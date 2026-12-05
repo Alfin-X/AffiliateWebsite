@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { isSupabaseConfigured } from '@/lib/supabase/env';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import slugify from 'slugify';
@@ -33,6 +34,7 @@ const adminCheckSchema = z.object({
 });
 
 async function checkAdmin(): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 

@@ -9,6 +9,7 @@ import { ProductGrid } from '@/components/products/ProductGrid';
 import { Pagination } from '@/components/products/Pagination';
 import { Card } from '@/components/ui/Card';
 import { formatDate } from '@/lib/utils';
+import { isSupabaseConfigured } from '@/lib/supabase/env';
 
 interface HomePageProps {
   searchParams: Promise<{
@@ -86,6 +87,20 @@ async function ProductCatalog({ searchParams }: HomePageProps) {
                 </Link>
               </div>
             ) : null}
+
+            {!isSupabaseConfigured() && (
+              <div
+                role="alert"
+                className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200"
+              >
+                <p className="font-semibold">Database belum terhubung</p>
+                <p className="mt-1">
+                  Environment variable <code>NEXT_PUBLIC_SUPABASE_URL</code> dan{' '}
+                  <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> belum diisi. Tambahkan di Vercel →
+                  Settings → Environment Variables, lalu redeploy.
+                </p>
+              </div>
+            )}
 
             <ProductGrid products={products} />
 

@@ -5,6 +5,9 @@ import { getSession } from '@/lib/actions/auth';
 import { brandConfig } from '@/config/brand';
 import { AdminUserMenu } from '@/components/admin/AdminUserMenu';
 
+// Area admin selalu bergantung pada sesi login → selalu render dinamis
+export const dynamic = 'force-dynamic';
+
 const navigation = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { name: 'Produk', href: '/admin/produk', icon: Package },
