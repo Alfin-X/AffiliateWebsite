@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -13,6 +13,7 @@ interface SearchFormProps {
 
 export function SearchForm({ categories, initialSearch = '', initialCategory = null }: SearchFormProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -23,6 +24,8 @@ export function SearchForm({ categories, initialSearch = '', initialCategory = n
     const params = new URLSearchParams();
     if (search.trim()) params.set('q', search.trim());
     if (category) params.set('kategori', category);
+    const sort = searchParams.get('urut');
+    if (sort) params.set('urut', sort);
     params.delete('halaman');
 
     router.push(`/?${params.toString()}`);

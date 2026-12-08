@@ -8,6 +8,7 @@ import { MarketplaceLinks } from '@/components/products/MarketplaceLinks';
 import { RelatedProductsServer } from '@/components/products/RelatedProductsServer';
 import { AffiliateDisclosure } from '@/components/products/AffiliateDisclosure';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
+import { ProductReviews } from '@/components/reviews/ProductReviews';
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -46,6 +47,8 @@ async function ProductDetail({ params }: ProductPageProps) {
             <MarketplaceLinks links={product.marketplace_links || []} productName={product.name} />
           </div>
         </div>
+
+        <ProductReviews productId={product.id} productSlug={product.slug} />
 
         {product.category && (
           <RelatedProductsServer

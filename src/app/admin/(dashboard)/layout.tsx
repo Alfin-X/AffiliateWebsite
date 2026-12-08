@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { Bell, ExternalLink, LayoutDashboard, Package, Tag } from 'lucide-react';
+import { Bell, ExternalLink, LayoutDashboard, MessageSquare, Package, Tag } from 'lucide-react';
 import { getSession } from '@/lib/actions/auth';
 import { brandConfig } from '@/config/brand';
 import { AdminUserMenu } from '@/components/admin/AdminUserMenu';
@@ -12,6 +12,7 @@ const navigation = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { name: 'Produk', href: '/admin/produk', icon: Package },
   { name: 'Kategori', href: '/admin/kategori', icon: Tag },
+  { name: 'Ulasan', href: '/admin/ulasan', icon: MessageSquare },
   { name: 'Notifikasi', href: '/admin/notifikasi', icon: Bell },
 ];
 

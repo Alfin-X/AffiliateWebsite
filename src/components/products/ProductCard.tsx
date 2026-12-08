@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ProductWithRelations } from '@/types/database';
+import { RatingBadge } from '@/components/reviews/Stars';
+import { toRating } from '@/lib/reviews';
 
 interface ProductCardProps {
   product: ProductWithRelations;
@@ -46,10 +48,11 @@ export function ProductCard({ product }: ProductCardProps) {
           </h3>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="info" className="text-xs">
             {product.category?.name || 'Tanpa Kategori'}
           </Badge>
+          <RatingBadge average={toRating(product.rating_avg)} count={product.rating_count ?? 0} />
         </div>
 
         <Link href={`/produk/${product.slug}`}>

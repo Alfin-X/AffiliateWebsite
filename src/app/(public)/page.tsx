@@ -2,7 +2,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
 import { brandConfig } from '@/config/brand';
-import { getCategories, getProducts } from '@/lib/actions/products';
+import { getCategories, getProducts, type ProductSort } from '@/lib/actions/products';
+import { SortSelect } from '@/components/products/SortSelect';
 import { SearchForm } from '@/components/products/SearchForm';
 import { CategoryFilter } from '@/components/products/CategoryFilter';
 import { ProductGrid } from '@/components/products/ProductGrid';
@@ -16,6 +17,7 @@ interface HomePageProps {
     q?: string;
     kategori?: string;
     halaman?: string;
+    urut?: string;
   }>;
 }
 
@@ -24,6 +26,7 @@ async function ProductCatalog({ searchParams }: HomePageProps) {
   const search = params.q || '';
   const categorySlug = params.kategori || null;
   const page = parseInt(params.halaman || '1', 10);
+  const sort: ProductSort = params.urut === 'rating' ? 'rating' : 'terbaru';
 
   const [categories, productsResult] = await Promise.all([
     getCategories(),
@@ -31,6 +34,7 @@ async function ProductCatalog({ searchParams }: HomePageProps) {
       search: search || undefined,
       categorySlug: categorySlug || undefined,
       page,
+      sort,
     }),
   ]);
 
@@ -102,6 +106,10 @@ async function ProductCatalog({ searchParams }: HomePageProps) {
               </div>
             )}
 
+            <div className="flex items-center justify-end">
+              <SortSelect value={sort} />
+            </div>
+
             <ProductGrid products={products} />
 
             {pagination.totalPages > 1 && (
@@ -111,6 +119,7 @@ async function ProductCatalog({ searchParams }: HomePageProps) {
                 baseParams={{
                   ...(search && { q: search }),
                   ...(categorySlug && { kategori: categorySlug }),
+                  ...(sort !== 'terbaru' && { urut: sort }),
                 }}
               />
             )}

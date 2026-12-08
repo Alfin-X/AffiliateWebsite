@@ -9,6 +9,9 @@ Website katalog produk affiliate dengan tagline **"Cek, Yakin, Beli Produk"**. M
 - **Detail Produk** (`/produk/[slug]`) - Galeri gambar, informasi produk, tautan marketplace, tombol bagikan, produk terkait, dan pengungkapan affiliate.
 - **Masuk / Daftar** (`/masuk`, `/daftar`) - Akun pengunjung (email + kata sandi). Katalog tetap bisa dilihat tanpa login.
 - **Lonceng Notifikasi** - Pengunjung yang login menerima pengumuman admin dan notifikasi otomatis saat produk baru dipublikasikan.
+- **Rating & Ulasan** - Pengunjung yang login bisa memberi bintang 1–5 + teks opsional (1 ulasan per produk, bisa diedit/dihapus).
+  Ringkasan bintang ala marketplace, balasan admin, rating di kartu produk, dan urutan "Rating tertinggi" di katalog.
+  Butuh migrasi `supabase/migrations/006_product_reviews.sql`.
 
 ### Panel Admin (`/admin`)
 - **Login** (`/admin/login`) - Email/password via Supabase Auth, hanya untuk user yang terdaftar di tabel `admin_users`
@@ -19,6 +22,7 @@ Website katalog produk affiliate dengan tagline **"Cek, Yakin, Beli Produk"**. M
   unduh template (atau semua produk untuk edit massal) → upload → pratinjau (Baru / Perbarui / Error) → simpan.
   Nama produk yang sama = diperbarui, kategori baru dibuat otomatis, maks. 500 produk per file,
   dan pengunjung hanya menerima **1 notifikasi ringkasan**. Domain gambar yang diizinkan diatur di `src/config/image-hosts.ts`.
+- **Ulasan** (`/admin/ulasan`) - Balas, sembunyikan/tampilkan, dan hapus ulasan pengunjung; saring per status, bintang, atau nama produk
 - **Notifikasi** (`/admin/notifikasi`) - Kirim pengumuman ke pengunjung, lihat & hapus riwayat
 - **Upload Gambar** - Validasi maks. 5MB (JPEG/PNG/WebP), urutkan, pilih gambar utama
 - **Editor Tautan Marketplace** - Shopee, Tokopedia, TikTok Shop, Lazada, Blibli, Bukalapak, Amazon & lainnya; hingga 10 tautan per produk
