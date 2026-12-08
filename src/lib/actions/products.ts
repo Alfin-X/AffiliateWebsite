@@ -51,14 +51,18 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
   return data;
 }
 
+export type ProductSort = 'terbaru' | 'rating';
+
 export async function getProducts({
   page = 1,
   categorySlug,
   search,
+  sort = 'terbaru',
 }: {
   page?: number;
   categorySlug?: string;
   search?: string;
+  sort?: ProductSort;
 } = {}): Promise<{
   products: ProductWithRelations[];
   totalCount: number;
@@ -69,34 +73,42 @@ export async function getProducts({
   const from = (page - 1) * PRODUCTS_PER_PAGE;
   const to = from + PRODUCTS_PER_PAGE - 1;
 
-  let query = supabase
-    .from('products')
-    .select(
-      `
+  const category = categorySlug ? await getCategoryBySlug(categorySlug) : null;
+
+  const buildQuery = (sortBy: ProductSort) => {
+    let query = supabase
+      .from('products')
+      .select(
+        `
       *,
       category:categories(*),
       images:product_images(*),
       marketplace_links:product_marketplace_links(*)
     `,
-      { count: 'exact' }
-    )
-    .eq('is_published', true)
-    .order('is_featured', { ascending: false })
-    .order('created_at', { ascending: false })
-    .range(from, to);
+        { count: 'exact' }
+      )
+      .eq('is_published', true);
 
-  if (categorySlug) {
-    const category = await getCategoryBySlug(categorySlug);
-    if (category) {
-      query = query.eq('category_id', category.id);
+    if (sortBy === 'rating') {
+      query = query
+        .order('rating_avg', { ascending: false })
+        .order('rating_count', { ascending: false });
+    } else {
+      query = query.order('is_featured', { ascending: false });
     }
-  }
+    query = query.order('created_at', { ascending: false }).range(from, to);
 
-  if (search) {
-    query = query.ilike('name', `%${search}%`);
-  }
+    if (category) query = query.eq('category_id', category.id);
+    if (search) query = query.ilike('name', `%${search}%`);
+    return query;
+  };
 
-  const { data, error, count } = await query;
+  let { data, error, count } = await buildQuery(sort);
+
+  // Kolom rating belum ada (migrasi 006 belum dijalankan) → pakai urutan biasa
+  if (error && sort === 'rating' && error.code === '42703') {
+    ({ data, error, count } = await buildQuery('terbaru'));
+  }
 
   if (error) {
     console.error('Error fetching products:', error);
